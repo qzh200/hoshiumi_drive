@@ -170,6 +170,45 @@ function cleanupArchiveState() {
   setBlobUrl(null);
 }
 
+/**
+ * 用过渡动画关闭 <dialog>。
+ *
+ * 为什么不用 dialog.close()：
+ *   浏览器在调用 close() 时会**立即**把 dialog 从顶层（modal）层移除，
+ *   撤销 ::backdrop；CSS transition 即便声明了 `display: allow-discrete`，
+ *   也只能让 display 延后到动画结束才变 none，但 modal 定位/::backdrop 已经
+ *   提前消失。结果就是关闭过程中 dialog 跑到文档流位置（看起来"跳"到顶部），
+ *   背景也瞬间还原——和开启动画的柔和感对不上。
+ *
+ * 正确做法：保留 [open]（dialog 留在 modal 层），通过 [data-closing] 触发
+ *   opacity/transform 过渡，过渡结束再调 dialog.close()。
+ *
+ * 关联样式见 global.css：.drive-preview[open][data-closing] / ::backdrop。
+ */
+function closeWithAnimation(dialog: HTMLDialogElement | null | undefined): void {
+  if (!dialog || !dialog.open) return;
+  if (dialog.hasAttribute('data-closing')) return;
+
+  dialog.setAttribute('data-closing', '');
+
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    dialog.removeEventListener('transitionend', onEnd);
+    dialog.removeAttribute('data-closing');
+    if (dialog.open) dialog.close();
+  };
+  const onEnd = (e: TransitionEvent) => {
+    // 只认 dialog 自己的 opacity 结束，避免内部子元素过渡干扰
+    if (e.target === dialog && e.propertyName === 'opacity') finish();
+  };
+  dialog.addEventListener('transitionend', onEnd);
+
+  // 兜底：reduced-motion / 过渡被中断 / 浏览器没派事件——300ms 后强制收尾
+  setTimeout(finish, 300);
+}
+
 async function api<T>(url: string): Promise<T> {
   const response = await fetch(url);
   const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : ({} as T);
@@ -1068,8 +1107,8 @@ function pushPathState(key: string) {
 function applyPathState(key: string) {
   if (key === '' || key.endsWith('/')) {
     // 回到目录视图时把可能开着的预览层关掉
-    if (refs.preview?.open) refs.preview.close();
-    if (refs.previewInner?.open) refs.previewInner.close();
+    closeWithAnimation(refs.preview);
+    closeWithAnimation(refs.previewInner);
     pendingOpenFile = null;
     prefix = key;
     load();
@@ -1629,7 +1668,7 @@ function openSearch() {
 }
 
 function closeSearch() {
-  if (refs.searchModal.open) refs.searchModal.close();
+  closeWithAnimation(refs.searchModal);
 }
 
 // ---------- 事件绑定 ----------
@@ -1640,11 +1679,16 @@ function bind() {
   });
 
   // ----- 外层预览 dialog（顶层文件 / ZIP 内容浏览器） -----
-  refs.previewClose?.addEventListener('click', () => refs.preview?.close());
+  refs.previewClose?.addEventListener('click', () => closeWithAnimation(refs.preview));
+  // ESC 关闭：拦截浏览器默认的 cancel→close 流程，自己走带过渡的关闭
+  refs.preview?.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeWithAnimation(refs.preview);
+  });
   // 关闭外层时清掉 archive 状态；如果内层还开着，一起关掉避免孤立
   refs.preview?.addEventListener('close', () => {
     cleanupArchiveState();
-    if (refs.previewInner.open) refs.previewInner.close();
+    closeWithAnimation(refs.previewInner);
   });
   refs.previewPrev?.addEventListener('click', () => navigateGallery(-1));
   refs.previewNext?.addEventListener('click', () => navigateGallery(1));
@@ -1665,7 +1709,12 @@ function bind() {
   });
 
   // ----- 内层预览 dialog（ZIP 内文件预览；独立层，关闭不影响外层） -----
-  refs.previewInnerClose?.addEventListener('click', () => refs.previewInner?.close());
+  refs.previewInnerClose?.addEventListener('click', () => closeWithAnimation(refs.previewInner));
+  // ESC 关闭：拦截浏览器默认的 cancel→close 流程
+  refs.previewInner?.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeWithAnimation(refs.previewInner);
+  });
   // 关闭内层只清掉当前持有的 blob URL，不动外层 archive state
   refs.previewInner?.addEventListener('close', () => {
     setBlobUrl(null);
@@ -1701,6 +1750,11 @@ function bind() {
   // 保留 ESC 关闭搜索弹窗；不再「点击空白处关闭」——必须用右上角 ✕ 关闭按钮
   refs.searchModal?.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+  });
+  // 拦截浏览器默认的 ESC → cancel → close，让 closeSearch 走带过渡的关闭
+  refs.searchModal?.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeSearch();
   });
 
   // 地址栏路由：浏览器前进/后退

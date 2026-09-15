@@ -893,6 +893,11 @@ button.drive-crumb__seg:disabled {
   overflow: visible;
   opacity: 0;
   transform: translateY(6px) scale(0.98);
+}
+
+.drive-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
   transition:
     opacity 0.18s ease,
     transform 0.18s ease,
@@ -900,9 +905,10 @@ button.drive-crumb__seg:disabled {
     display 0.18s ease allow-discrete;
 }
 
-.drive-dialog[open] {
-  opacity: 1;
-  transform: translateY(0) scale(1);
+/* 关闭中：保持 modal 定位，由 [data-closing] 触发淡出 + 缩回 */
+.drive-dialog[open][data-closing] {
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
 }
 
 @starting-style {
@@ -916,11 +922,15 @@ button.drive-crumb__seg:disabled {
   background: rgb(15 18 40 / 0.4);
   backdrop-filter: blur(4px);
   opacity: 0;
-  transition: opacity 0.18s ease, display 0.18s ease allow-discrete;
 }
 
 .drive-dialog[open]::backdrop {
   opacity: 1;
+  transition: opacity 0.18s ease, display 0.18s ease allow-discrete;
+}
+
+.drive-dialog[open][data-closing]::backdrop {
+  opacity: 0;
 }
 
 @starting-style {
@@ -984,16 +994,24 @@ button.drive-crumb__seg:disabled {
   box-shadow: 0 24px 60px -16px rgb(var(--shadow) / 0.7);
   opacity: 0;
   transform: translateY(8px) scale(0.98);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease,
-    display 0.2s ease allow-discrete;
 }
 
 .drive-preview[open] {
   display: flex;
   opacity: 1;
   transform: translateY(0) scale(1);
+  /* display 用 allow-discrete 是为了打开（display:none → flex）能跑过渡；
+     关闭路径由 JS 保持 [open] 直到过渡结束再 close()，不会触发 display 的离散切换。 */
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    display 0.2s ease allow-discrete;
+}
+
+/* 关闭中：保留 [open]（仍在 modal 层），通过 [data-closing] 触发淡出 + 缩回 */
+.drive-preview[open][data-closing] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
 }
 
 @starting-style {
@@ -1042,11 +1060,18 @@ button.drive-crumb__seg:disabled {
   background: rgb(15 18 40 / 0.35);
   backdrop-filter: blur(4px);
   opacity: 0;
-  transition: opacity 0.2s ease, display 0.2s ease allow-discrete;
 }
 
 .drive-preview[open]::backdrop {
   opacity: 1;
+  transition:
+    opacity 0.2s ease,
+    display 0.2s ease allow-discrete;
+}
+
+/* 关闭中：让 backdrop 一起淡出，与 dialog 同步结束 */
+.drive-preview[open][data-closing]::backdrop {
+  opacity: 0;
 }
 
 @starting-style {
@@ -1653,13 +1678,22 @@ button.drive-crumb__seg:disabled {
   box-shadow: 0 24px 60px -16px rgb(var(--shadow) / 0.7);
   opacity: 0;
   transform: translateY(8px) scale(0.98);
-  transition: opacity 0.2s ease, transform 0.2s ease, display 0.2s ease allow-discrete;
 }
 
 .drive-search[open] {
   display: flex;
   opacity: 1;
   transform: translateY(0) scale(1);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    display 0.2s ease allow-discrete;
+}
+
+/* 关闭中：保留 [open] 直到过渡结束，避免 dialog 提前离开 modal 层 */
+.drive-search[open][data-closing] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
 }
 
 @starting-style {
@@ -1673,11 +1707,17 @@ button.drive-crumb__seg:disabled {
   background: rgb(15 18 40 / 0.3);
   backdrop-filter: blur(3px);
   opacity: 0;
-  transition: opacity 0.2s ease, display 0.2s ease allow-discrete;
 }
 
 .drive-search[open]::backdrop {
   opacity: 1;
+  transition:
+    opacity 0.2s ease,
+    display 0.2s ease allow-discrete;
+}
+
+.drive-search[open][data-closing]::backdrop {
+  opacity: 0;
 }
 
 @starting-style {
