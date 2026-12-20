@@ -205,3 +205,7 @@ node scripts/smoke.mjs
   `scripts/sync-streamsaver.mjs` 在 `prebuild` / `predev` 时从 `node_modules` 同步到
   `public/`，并镜像到 `dist/`；`scripts/postbuild.mjs` 给它们写 `Cache-Control: no-cache`，
   避免 SW 更新被静态缓存卡住。
+
+## 许可
+
+[MITNC-1.0](./LICENSE)
